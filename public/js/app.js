@@ -8,7 +8,7 @@ import { STICKERS, sticker } from './nhan.js';
 import { buildGraph } from './graph.js';
 
 const view = $('#view'), nav = $('#nav'), dlg = $('#dlg');
-const S = { me: null, tab: 'swipe', people: [], filter: { school: '', goal: '', subject: '' }, matches: [], chat: null, msgs: [], tables: [], spot: null, kind: '', stats: { now: {}, love: {} }, checkin: null, draft: null, step: 0, back: null, login: { microsoft: false, error: '' } };
+const S = { me: null, tab: 'swipe', people: [], filter: { school: '', goal: '', subject: '' }, matches: [], chat: null, msgs: [], tables: [], spot: null, kind: '', stats: { now: {}, love: {} }, checkin: null, draft: null, step: 0, back: null, login: { microsoft: false, error: '', domains: null } };
 const HUMG = '#58b7e8', AOF = '#ff8a5e';
 let map = null, G = null, data = { spots: [] }, spots = {}, GATE = {}, stream = null, SUBJECTS = [], ADDED = { subjects: [], majors: [], specs: {} };
 
@@ -22,23 +22,38 @@ const legs = id => legCache[id] ||= { humg: G.route(GATE.humg, spots[id].p), aof
 const isFree = () => S.tab === 'map' && !S.chat;
 
 // ---------------- vào cửa ----------------
+const DUOI = { humg: ['student.humg.edu.vn'], aof: ['std.aof.edu.vn', 'aof.edu.vn'] }, duoi = () => S.login.domains || DUOI;
+// Dưới ô email: chào đúng trường, hoặc chỉ ra các đuôi được nhận. Chạm vào đuôi để điền nhanh
+function tails(v) {
+  v = v.trim().toLowerCase(); const at = v.indexOf('@'), d = at < 0 ? '' : v.slice(at + 1), all = Object.entries(duoi()), s = d && all.find(([, l]) => l.includes(d))?.[0];
+  if (s) return `Chào bạn <b class="${s}">${SCHOOLS[s].name}</b>`;
+  const sai = d && !all.some(([, l]) => l.some(x => x.startsWith(d)));
+  return `<p${sai ? ' class="sai"' : ''}>${sai ? `Không nhận đuôi @${esc(d)}. ` : ''}Chỉ nhận email trường${sai ? '' : ', chạm để điền đuôi'}:</p><div class="duoi">${all.map(([k, l]) => `<div><span>${SCHOOLS[k].short}</span><p>${l.map(x => `<button type="button" class="${k}" data-duoi="${x}">@${x}</button>`).join('')}</p></div>`).join('')}</div>`;
+}
 function landing() {
   stream?.close(); stream = null; dlg.close(); nav.hidden = true; document.body.className = 'landing';
   view.innerHTML = `<div class="hero"><h1 class="logo"><img src="/icon.svg" alt="">Phố Viên</h1>
     <p class="tay gui">Gửi bạn, người cũng hay đi qua Lê Văn Hiến,</p><blockquote class="tay poem">“Trai khôn lấy vợ ngân hàng<br>Gái khôn đến cổng công an tìm chồng<br>Trăm năm đẹp nhất hoa hồng<br>Lấy chồng khổ nhất là chồng IT”</blockquote>
-    <form class="gate" id="fmail" novalidate>${S.login.microsoft ? '<a class="btn go wide" href="/api/auth/microsoft">Đăng nhập bằng email trường</a><p class="hoac">hoặc nhận mã qua thư</p>' : ''}<input id="mail" type="email" aria-label="Email sinh viên" autocomplete="email" inputmode="email" placeholder="Email sinh viên" required>
-    <p class="who" id="who"></p><p class="err" role="alert">${esc(S.login.error)}</p><button class="btn ${S.login.microsoft ? '' : 'go '}wide">${icon('heart')}Gửi mã cho mình</button></form></div>`; const w = !S.login.error && waitCode.get(); if (w) codeForm(w.email, w.live); S.login.error = '';
+    <form class="gate" id="fmail" novalidate>${S.login.microsoft ? '<a class="btn go wide" href="/api/auth/microsoft">Đăng nhập bằng email trường</a><p class="hoac">hoặc nhận mã qua thư</p>' : ''}<input id="mail" type="email" aria-label="Email sinh viên" autocomplete="email" inputmode="email" placeholder="Email sinh viên" required aria-describedby="who">
+    <div class="who" id="who">${tails('')}</div><p class="err" role="alert">${esc(S.login.error)}</p><button class="btn ${S.login.microsoft ? '' : 'go '}wide">${icon('heart')}Gửi mã cho mình</button></form></div>`; const w = !S.login.error && waitCode.get(); if (w) codeForm(w.email, w.live); S.login.error = '';
   if (map) { map.pins(false); map.light([]); map.select(null); mobile() ? map.inset(0, 0, innerHeight * .33) : map.inset(Math.min(640, innerWidth * .52), 0, 0); map.setTime(18.1); map.overview(0); map.drift(true);
     const l = legs('n10262933717'); map.showRoutes([{ path: l.humg.path, color: HUMG }, { path: l.aof.path, color: AOF }]); }
 }
 // Nhớ bước nhập mã: sang trang thư bị giữ rồi quay lại, điện thoại hay tải lại trang
-const waitCode = { save(email, live) { try { localStorage.setItem('pv-ma', JSON.stringify({ email, live, until: Date.now() + 6e5 })); } catch { /* chế độ riêng tư */ } }, clear() { try { localStorage.removeItem('pv-ma'); } catch { /* như trên */ } },
+const again = () => Math.ceil(((waitCode.get()?.at || 0) + 12e4 - Date.now()) / 1e3); // đợi 2 phút mới cho gửi lại
+function waitTick() {
+  const p = $('#doi'); if (!p) return; const w = waitCode.get(), s = w ? Math.max(0, Math.floor((Date.now() - w.at) / 1e3)) : 0, m = Math.floor(s / 60), n = again();
+  const t = !w ? '' : s < 360 ? `<b>Thư thường mất 2 đến 6 phút mới tới.</b> Bạn cứ để trang này mở. Đã gửi ${m ? `${m} phút` : 'vài giây'} trước.` : `<b>Đã gửi ${m} phút mà chưa thấy?</b> Thư nhiều khả năng đang bị trường giữ, xem cách lấy ở dưới.`;
+  if (p._t !== t) { p.innerHTML = p._t = t; p.classList.toggle('lau', s >= 360); } $('[data-act=again]').textContent = n > 0 ? `Gửi lại sau ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : 'Gửi lại mã'; $('[data-act=again]').disabled = n > 0;
+}
+setInterval(waitTick, 1000);
+const waitCode = { save(email, live) { try { localStorage.setItem('pv-ma', JSON.stringify({ email, live, at: Date.now(), until: Date.now() + 18e5 })); } catch { /* chế độ riêng tư */ } }, clear() { try { localStorage.removeItem('pv-ma'); } catch { /* như trên */ } },
   get() { try { const v = JSON.parse(localStorage.getItem('pv-ma')); return v?.until > Date.now() ? v : null; } catch { return null; } } };
 function codeForm(email, live) {
   $('.gate').outerHTML = `<form class="gate" id="fcode" data-email="${esc(email)}" novalidate><label class="f" for="code">Mã 6 số gửi tới ${esc(email)}<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></label>
-    <p class="err" role="alert"></p><button class="btn go wide">Vào phố</button>
-    ${live ? `<section class="giu"><h2>Không thấy thư? Trường có thể đang giữ lại</h2><a class="btn wide" href="https://security.microsoft.com/quarantine" target="_blank" rel="noopener">Mở mục thư bị giữ</a><ol><li>Bấm nút trên, đăng nhập bằng <b>email trường</b>.</li><li>Tìm thư Phố Viên <b>mới nhất</b>. Mã 6 số nằm ngay ở tiêu đề.</li><li>Quay lại đây nhập mã. Bấm thêm <b>Release</b> (Phát hành) ở thư đó để lần sau dễ nhận hơn.</li></ol><p>Hoặc xem mục Thư rác (Junk) trong <a href="https://outlook.office.com/mail/junkemail" target="_blank" rel="noopener">Outlook</a>. Mã dùng được 10 phút, xin mã mới thì mã cũ hết tác dụng.</p></section>` : '<p class="who">Chưa cài đặt gửi email, nên mã đang được in ở cửa sổ dòng lệnh chạy máy chủ.</p>'}
-    <div class="lai2"><button type="button" class="link" data-act="again">Gửi lại mã</button><button type="button" class="link" data-act="other">Dùng email khác</button></div></form>`; $('#code').focus();
+    <p class="err" role="alert"></p><button class="btn go wide">Vào phố</button>${live ? '<p class="cho" id="doi"></p>' : ''}
+    ${live ? `<section class="giu"><h2>Không thấy thư? Trường có thể đang giữ lại</h2><a class="btn wide" href="https://security.microsoft.com/quarantine" target="_blank" rel="noopener">Mở mục thư bị giữ</a><ol><li>Bấm nút trên, đăng nhập bằng <b>email trường</b>.</li><li>Tìm thư Phố Viên <b>mới nhất</b>. Mã 6 số nằm ngay ở tiêu đề.</li><li>Quay lại đây nhập mã. Bấm thêm <b>Release</b> (Phát hành) ở thư đó để lần sau dễ nhận hơn.</li></ol><p>Hoặc xem mục Thư rác (Junk) trong <a href="https://outlook.office.com/mail/junkemail" target="_blank" rel="noopener">Outlook</a>. Mã dùng được trong 30 phút.</p></section>` : '<p class="who">Chưa cài đặt gửi email, nên mã đang được in ở cửa sổ dòng lệnh chạy máy chủ.</p>'}
+    <div class="lai2"><button type="button" class="link" data-act="again">Gửi lại mã</button><button type="button" class="link" data-act="other">Dùng email khác</button></div></form>`; waitTick(); $('#code').focus();
 }
 const tick = (id, html) => `<label class="tick" for="${id}"><input type="checkbox" id="${id}"><span>${html}</span></label>`;
 function consent() {
@@ -170,7 +185,8 @@ function cardHTML(p) {
 function drawDeck() {
   const d = $('.deck'); if (!d) return; const [p, q] = S.people;
   $$('.acts button').forEach(b => { b.disabled = !p && b.dataset.act !== 'undo'; });
-  if (!p) { d.innerHTML = `<div class="empty"><h2>Bạn đã gặp hết mọi người rồi</h2><p>Người tiếp theo có khi đang trên đường tới. Trong lúc chờ, mở một bàn học để họ tìm thấy bạn nhé.</p><button class="btn go" data-tab="tables">Xem bàn học</button><button class="btn" data-act="nofilter">Bỏ hết bộ lọc</button></div>`; map?.light([]); return; }
+  const loc = Object.values(S.filter).some(Boolean); $('.acts').hidden = !p;
+  if (!p) { d.innerHTML = `<div class="empty">${sticker('doi')}<h2>${loc ? 'Không có ai khớp bộ lọc' : 'Hết người mới rồi'}</h2><p>${loc ? 'Bỏ bớt điều kiện để thấy nhiều người hơn.' : 'Có người mới hợp với bạn là hiện ở đây ngay. Trong lúc chờ, mở một bàn học hoặc nới khoảng tuổi trong hồ sơ nhé.'}</p>${loc ? '<button class="btn go" data-act="nofilter">Bỏ hết bộ lọc</button>' : '<button class="btn go" data-tab="tables">Xem bàn học</button>' + (S.passed ? '<button class="btn" data-act="undo">Quay lại người vừa bỏ qua</button>' : '')}</div>`; map?.light([]); return; }
   d.innerHTML = (q ? `<article class="card under ${q.school}" aria-hidden="true" inert>${cardHTML(q)}</article>` : '') + `<article class="card top ${p.school}" aria-label="Hồ sơ của ${esc(p.name)}"><span class="stamp y">Thương</span><span class="stamp n">Bỏ qua</span>${cardHTML(p)}</article>`;
   if (map && !mobile()) { map.light(p.spots); if (p.spots.length) map.frame(p.spots.map(s => spots[s].p)); }
   drag($('.card.top')); if (p.photos?.[1]) new Image().src = p.photos[1];
@@ -186,7 +202,7 @@ let busy = false;
 async function swipe(liked) {
   const p = S.people[0], c = $('.card.top'); if (!p || busy) return; busy = true;
   c.classList.add('out'); $(liked ? '.stamp.y' : '.stamp.n', c).style.opacity = 1; c.style.transform = `translateX(${liked ? 130 : -130}%) rotate(${liked ? 16 : -16}deg)`; c.style.opacity = 0;
-  try { const [r] = await Promise.all([api('POST', '/swipe', { to: p.id, liked }), new Promise(k => setTimeout(k, 330))]); S.people.shift(); if (liked && S.talk) S.talk.sent++; await loadMatches(); if (r.match) hey(r.match); else if (liked && lazy() && S.talk.sent % 10 === 0) nudgeBox(); }
+  try { const [r] = await Promise.all([api('POST', '/swipe', { to: p.id, liked }), new Promise(k => setTimeout(k, 330))]); S.people.shift(); S.passed = !liked; if (liked && S.talk) S.talk.sent++; await loadMatches(); if (r.match) hey(r.match); else if (liked && lazy() && S.talk.sent % 10 === 0) nudgeBox(); }
   catch (e) { if (e.status === 404) S.people.shift(); oops(e); }
   busy = false; if (S.tab === 'swipe') { drawDeck(); if (!S.people.length) loadPeople(); }
 }
@@ -227,7 +243,7 @@ function drawTables() {
   b.innerHTML = `<p class="hint">Có những chuyện tình bắt đầu từ một chỗ trống cạnh bên. Ngồi học chung một buổi trước đã.</p>` + (S.tables.map(t => `<article class="table"><h3>${esc(t.subject)}</h3><p class="meta">${when(t.at)} tại ${placeBtn(t.spot)}</p>${t.note ? `<p>${esc(t.note)}</p>` : ''}
     <div class="chairs" aria-label="${t.taken} trên ${t.seats} chỗ đã có người">${Array.from({ length: t.seats }, (_, i) => `<i class="${i < t.taken ? 'on' : ''}"></i>`).join('')}<span>${t.seats - t.taken > 0 ? `Còn ${t.seats - t.taken} chỗ` : 'Đủ người'}</span></div>
     <p class="meta">${t.own ? 'Bàn của bạn' : `${esc(t.host.name)} mở, ${SCHOOLS[t.host.school].short}`} ${demoTag(t.host)}${t.members && t.members.length > 1 ? `<br>Cùng bàn: ${t.members.map(m => esc(m.name)).join(', ')}` : ''}</p>
-    <button class="btn sm ${t.joined ? '' : 'go'}" data-table="${esc(t.id)}" data-do="${t.joined ? 'leave' : 'join'}" ${!t.joined && t.taken >= t.seats ? 'disabled' : ''}>${t.own ? 'Đóng bàn này' : t.joined ? 'Rời bàn' : 'Ngồi vào'}</button></article>`).join('') || `<div class="empty"><h2>Chưa có bàn nào</h2><p>Mở bàn đầu tiên: chọn môn, chọn quán, chờ người tới.</p></div>`);
+    <button class="btn sm ${t.joined ? '' : 'go'}" data-table="${esc(t.id)}" data-do="${t.joined ? 'leave' : 'join'}" ${!t.joined && t.taken >= t.seats ? 'disabled' : ''}>${t.own ? 'Đóng bàn này' : t.joined ? 'Rời bàn' : 'Ngồi vào'}</button></article>`).join('') || `<div class="empty">${sticker('onthi')}<h2>Chưa có bàn nào</h2><p>Mở bàn đầu tiên: chọn môn, chọn quán, chờ người tới.</p><button class="btn go" data-act="newtable">Mở bàn</button></div>`);
 }
 const spotOptions = (cur, top = []) => { const o = s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}</option>`, a = [...new Set(top)].filter(x => spots[x]); return (a.length ? `<optgroup label="Chỗ quen">${a.map(x => o(spots[x])).join('')}</optgroup>` : '') + Object.entries(KINDS).map(([k, t]) => { const l = data.spots.filter(s => s.kind === k && !a.includes(s.id)); return l.length ? `<optgroup label="${t}">${l.map(o).join('')}</optgroup>` : ''; }).join(''); };
 const tomorrow = () => { const d = new Date(Date.now() + 864e5); d.setHours(19, 0, 0, 0); return d; };
@@ -377,7 +393,7 @@ async function addName(kind, b) {
 }
 // ---------------- ảnh hồ sơ ----------------
 const MAX_PIC = 9; let sending = 0;
-const photosHTML = () => { const l = S.me.photos; return Array.from({ length: MAX_PIC }, (_, i) => l[i] ? `<button type="button" class="o" data-anh="${i}" aria-label="Ảnh ${i + 1}, chạm để sửa"><img src="${esc(l[i])}" alt="" draggable="false">${i ? '' : '<b>Ảnh chính</b>'}</button>`
+const photosHTML = () => { const l = S.me.photos; return Array.from({ length: S.me.ready ? MAX_PIC : Math.min(MAX_PIC, Math.ceil((l.length + sending + 1) / 3) * 3) }, (_, i) => l[i] ? `<button type="button" class="o" data-anh="${i}" aria-label="Ảnh ${i + 1}, chạm để sửa"><img src="${esc(l[i])}" alt="" draggable="false">${i ? '' : '<b>Ảnh chính</b>'}</button>`
   : i < l.length + sending ? '<span class="o cho" role="img" aria-label="Đang tải ảnh"></span>' : i === l.length + sending ? '<label class="o them"><input id="file" type="file" accept="image/*" multiple aria-label="Thêm ảnh"><span aria-hidden="true">+</span></label>' : '<span class="o trong"></span>').join(''); };
 const drawPhotos = () => { const b = $('#anh'); if (b) b.innerHTML = photosHTML(); drawDay(); if (S.me.ready) drawNav(); };
 async function addPhotos(files) {
@@ -447,6 +463,11 @@ function missing() {
   if (S.step === 0) return d.name.trim().length < 2 ? 'Cho biết tên gọi của bạn nhé.' : !d.birth ? ($('#birth').value ? 'Ngày sinh chưa đúng. Nhập đủ ngày/tháng/năm, ví dụ 25/03/2004.' : 'Nhập ngày sinh nhé, ví dụ 25/03/2004.') : y < 18 ? 'Phố Viên chỉ dành cho người từ 18 tuổi.' : !d.gender ? 'Bạn chưa chọn mình là ai.' : !d.wants.length ? 'Bạn muốn gặp ai?' : !d.goal ? 'Bạn đang tìm điều gì?' : '';
   if (S.step === 1) return S.write ? `Ghi tên ${S.write === 'major' ? 'ngành' : 'chuyên ngành'} rồi bấm Thêm nhé.` : !d.major ? 'Chọn ngành học nhé.' : !d.subjects.length ? 'Chọn ít nhất một môn đang học.' : ''; return '';
 }
+function showMiss() { // đưa tới đúng chỗ còn thiếu
+  const d = S.draft, k = S.step ? (S.write ? '#new-' + S.write : !d.major ? '#major' : '#subq')
+    : d.name.trim().length < 2 ? '#name' : !d.birth || Date.now() - new Date(d.birth) < 18 * 31556952e3 ? '#birth' : !d.gender ? '[data-set=gender]' : !d.wants.length ? '[data-set^=wants]' : '[data-set=goal]';
+  const e = $(k); if (!e) return; const box = e.closest('fieldset,label') || e; box.scrollIntoView({ block: 'center', behavior: 'smooth' }); box.classList.remove('chi'); void box.offsetWidth; box.classList.add('chi'); if (e.matches('input')) e.focus({ preventScroll: true });
+}
 async function drawMe() {
   await loadCat(); if (!S.me || S.tab !== 'me') return;
   const me = S.me; S.draft = newDraft(); S.write = '';
@@ -463,7 +484,7 @@ const ACT = {
   khay(b) { const k = $('#khay'); k.hidden = !k.hidden; b.setAttribute('aria-expanded', !k.hidden); if (!k.hidden) { if (mobile()) $('#say').blur(); const l = $('.log'); l.scrollTop = l.scrollHeight; } },
   down() { const l = $('.log'); l.scrollTo({ top: l.scrollHeight, behavior: 'smooth' }); $('.moi').hidden = true; },
   other() { waitCode.clear(); landing(); },
-  async again(b) { const email = $('#fcode').dataset.email; let r; b.disabled = true; try { r = await api('POST', '/auth/request', { email }); } catch (x) { return oops(x); } finally { b.disabled = false; } waitCode.save(r.email, r.live); $('#code').value = ''; $('.gate .err').textContent = ''; toast('Đã gửi mã mới. Mã cũ hết tác dụng.'); }, like: () => swipe(true), pass: () => swipe(false), close: () => dlg.close(), chats: () => { dlg.close(); go('chat'); }, ask: dateForm, newtable: () => tableForm(), tablehere: () => tableForm(S.spot),
+  async again(b) { if (again() > 0) return; const email = $('#fcode').dataset.email; let r; b.disabled = true; try { r = await api('POST', '/auth/request', { email }); } catch (x) { return oops(x); } finally { b.disabled = false; waitTick(); } waitCode.save(r.email, r.live); $('#code').value = ''; $('.gate .err').textContent = ''; toast('Đã gửi lại. Thư nào tới trước cũng dùng được.'); waitTick(); }, like: () => swipe(true), pass: () => swipe(false), close: () => dlg.close(), chats: () => { dlg.close(); go('chat'); }, ask: dateForm, newtable: () => tableForm(), tablehere: () => tableForm(S.spot),
   async undo() { try { await api('POST', '/swipe/undo'); await loadPeople(); toast('Đã đưa người vừa bỏ qua trở lại.'); } catch (e) { oops(e); } },
   nofilter() { S.filter = { school: '', goal: '', subject: '' }; loadPeople(); }, report() { if (S.people[0]) reportForm(S.people[0]); },
   nospot() { S.spot = null; if (S.back) { const b = S.back; S.back = null; return openChat(b); } map?.select(null); map?.clearRoute(); shell(); drawMap(); map?.overview(1200); },
@@ -474,7 +495,7 @@ const ACT = {
   unmatch() { dlg.innerHTML = `<div class="form"><h2>Kết thúc trò chuyện?</h2><p>Toàn bộ tin nhắn và lời hẹn với ${esc(S.chat.person.name)} sẽ bị xoá ở cả hai phía, không khôi phục được.</p><button class="btn warn" data-act="unmatch2">Xoá và kết thúc</button><button class="btn" data-act="close">Giữ lại</button></div>`; },
   async unmatch2() { try { await api('DELETE', '/matches/' + S.chat.id); dlg.close(); go('chat'); } catch (e) { oops(e); } }, block() { const p = S.chat.person; dlg.close(); reportForm(p); },
   prev() { S.step--; wizard(); },
-  async next(b) { const m = missing(); if (m) return toast(m); if (S.step === 0) { b.disabled = true; await loadCat(); if (!S.me) return; } if (S.step < 3) { S.step++; return wizard(); } b.disabled = true; try { const r = await api('PUT', '/me', S.draft); S.step = 0; S.draft = null; await enter(r.me); } catch (e) { b.disabled = false; oops(e); } },
+  async next(b) { const m = missing(); if (m) { toast(m); return showMiss(); } if (S.step === 0) { b.disabled = true; await loadCat(); if (!S.me) return; } if (S.step < 3) { S.step++; return wizard(); } b.disabled = true; try { const r = await api('PUT', '/me', S.draft); S.step = 0; S.draft = null; await enter(r.me); } catch (e) { b.disabled = false; oops(e); } },
   async save(b) { b.disabled = true; try { S.me = (await api('PUT', '/me', S.draft)).me; toast('Đã lưu hồ sơ.'); drawNav(); drawDay(); } catch (e) { oops(e); } b.disabled = false; },
   hasspec() { S.write = 'spec'; drawStudy(); $('#new-spec').focus(); },
   async hide() { try { S.me = (await api('POST', '/me/hidden', { hidden: !S.me.hidden })).me; $('[data-act=hide]').textContent = S.me.hidden ? 'Hiện lại hồ sơ của mình' : 'Tạm ẩn hồ sơ khỏi phần gặp gỡ'; toast(S.me.hidden ? 'Đã ẩn. Người đã hợp vẫn nhắn được cho bạn.' : 'Hồ sơ đã hiện lại.'); } catch (e) { oops(e); } },
@@ -489,6 +510,7 @@ document.addEventListener('click', async e => {
   if (d.kind) { S.kind = S.kind === d.kind ? '' : d.kind; const ids = data.spots.filter(s => s.kind === S.kind); map?.light(ids.map(s => s.id)); ids.length ? map?.frame(ids.map(s => s.p)) : map?.overview(1000); return drawMap(); }
   if (d.table) { b.disabled = true; try { S.tables = (await api('POST', '/tables/' + d.table, { act: d.do })).tables; toast(d.do === 'join' ? 'Bạn đã có chỗ. Nhớ đến đúng giờ nhé!' : 'Đã rời bàn.'); } catch (x) { oops(x); } return drawTables(); }
   if (d.date) { try { const m = (await api('POST', `/matches/${S.chat.id}/dates/${d.date}`, { status: d.st })).message; addMsg(m); drawLog(); } catch (x) { oops(x); } return; }
+  if (d.duoi) { const i = $('#mail'), v = i.value.split('@')[0].trim(); i.value = v + '@' + d.duoi; i.focus(); $('#who').innerHTML = $('#who')._h = v ? tails(i.value) : tails(''); return; }
   if (d.gap) return showGap(d.gap); if (d.side) return drawLikes(d.side);
   if (d.hush) { try { localStorage.setItem('pv-an-' + d.hush, Date.now() + 864e5); } catch { /* chế độ riêng tư */ } return drawTips(); }
   if (d.back) { b.disabled = true; try { S.likes = await api('POST', '/likes/withdraw', { id: d.back }); toast('Đã rút lại.'); loadMatches(); } catch (x) { oops(x); } return S.tab === 'likes' && drawLikes(); }
@@ -519,7 +541,7 @@ document.addEventListener('input', e => {
   setIn(e); const t = e.target; if (t.id === 'subq') findSub();
   if (t.id === 'say') { box(S.chat.id).draft = t.value; if (t.value && Date.now() - typedAt > 2500) { typedAt = Date.now(); api('POST', `/matches/${S.chat.id}/typing`).catch(() => {}); } }
   if (t.id === 'birth') { if (e.isComposing) S.draft.birth = readDate(typeDate(digits(t.value))); else setBirth(t, e.inputType); }
-  if (t.id === 'mail') { const v = t.value.toLowerCase(), s = /@student\.humg\.edu\.vn$/.test(v.trim()) ? 'humg' : /@(std\.)?aof\.edu\.vn$/.test(v.trim()) ? 'aof' : ''; $('#who').innerHTML = s ? `Chào bạn <b class="${s}">${SCHOOLS[s].name}</b>` : ''; }
+  if (t.id === 'mail') { const h = tails(t.value), w = $('#who'); if (w._h !== h) w.innerHTML = w._h = h; $('.gate .err').textContent = ''; }
   if (t.id === 'code' && (!e.isComposing || /^\d{6}$/.test(t.value))) setCode(t);
 });
 document.addEventListener('change', async e => {
@@ -546,7 +568,10 @@ document.addEventListener('keydown', digitKey);
 document.addEventListener('mousedown', e => { if (e.target.closest('#fsay .ico:not([type])')) e.preventDefault(); });
 document.addEventListener('scroll', e => { const l = e.target; if (l.classList?.contains('log') && l.scrollHeight - l.scrollTop - l.clientHeight < 40) $('.moi').hidden = true; }, true);
 window.visualViewport?.addEventListener('resize', () => { const l = $('.log'); if (l && document.activeElement?.id === 'say') l.scrollTop = l.scrollHeight; });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.chat) syncChat(S.chat.id); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (S.chat) syncChat(S.chat.id); else fresh(); });
+// Hết người để lướt thì thỉnh thoảng tự hỏi lại, có người mới là hiện
+const fresh = async () => { if (document.hidden || !S.me?.ready || S.tab !== 'swipe' || S.people.length || !$('.deck')) return; try { const l = (await api('GET', '/discover?' + new URLSearchParams(S.filter))).people; if (l.length && S.tab === 'swipe' && !S.people.length) { S.people = l; drawDeck(); } } catch { /* lần sau thử lại */ } };
+setInterval(fresh, 3e4);
 // Điện thoại: đẩy ô tìm môn lên đầu để bàn phím không che kết quả
 document.addEventListener('focusin', e => { if (e.target.id === 'subq' && mobile()) setTimeout(() => e.target.scrollIntoView({ block: 'start' }), 300); });
 document.addEventListener('keydown', e => {

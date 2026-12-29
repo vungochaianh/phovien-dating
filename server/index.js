@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { openDb } from './db.js';
 import { makeMailer, explain } from './mail.js';
@@ -11,7 +12,10 @@ if (process.env.NODE_ENV === 'production') {
   if (sai) { console.error('Chưa chạy được:', sai); process.exit(1); }
 }
 fs.mkdirSync(new URL('../data', import.meta.url), { recursive: true });
-const env = process.env, port = Number(env.PORT || 3000), mailer = makeMailer(env);
+// Khoá băm mã đăng nhập, giữ qua các lần khởi động để người đang chờ mã không phải xin lại
+const KEY = new URL('../data/otp.key', import.meta.url);
+if (!fs.existsSync(KEY)) fs.writeFileSync(KEY, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+const env = { ...process.env, OTP_SECRET: fs.readFileSync(KEY, 'utf8') }, port = Number(env.PORT || 3000), mailer = makeMailer(env);
 const app = createApp({ db: openDb(fileURLToPath(new URL('../data/phovien.db', import.meta.url))), mailer, env });
 // Chỉ mở ra ngoài khi đã gửi được email và có địa chỉ web thật; còn lại chỉ máy này truy cập được
 const host = mailer.live ? env.HOST || (env.PUBLIC_URL ? undefined : '127.0.0.1') : '127.0.0.1';

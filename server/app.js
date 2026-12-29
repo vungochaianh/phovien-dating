@@ -20,7 +20,7 @@ const spotIds = new Set(map.spots.map(s => s.id));
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 export function createApp({ db, mailer, env = {}, msFetch }) {
-  const app = express(), secret = crypto.randomBytes(32), demo = env.DEMO === '1';
+  const app = express(), secret = env.OTP_SECRET || crypto.randomBytes(32), demo = env.DEMO === '1';
   const secure = (env.PUBLIC_URL || '').startsWith('https://');
   const domains = {
     humg: (env.HUMG_DOMAINS || 'student.humg.edu.vn').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
@@ -103,15 +103,19 @@ export function createApp({ db, mailer, env = {}, msFetch }) {
   const token = req => /(?:^|;\s*)pv_session=([A-Za-z0-9_-]+)/.exec(req.get('cookie') || '')?.[1];
   const otpHash = (email, code) => crypto.createHmac('sha256', secret).update(email + ':' + code).digest('hex');
 
+  const held = new Map(); // mã đang chờ, chỉ giữ trong bộ nhớ
   api.post('/auth/request', async (req, res) => {
     const e = parseEmail(req.body?.email, domains);
     if (!e) return fail(res, 400, 'Chỉ nhận email sinh viên: @' + [...domains.humg, ...domains.aof].join(', @'));
     if (limit('ip:' + req.ip, 120, HOUR)) return fail(res, 429, 'Mạng này xin mã quá nhiều lần. Thử lại sau ít phút.'); // rộng tay vì cả trường chung một Wi-Fi
     if (limit('otp1:' + e.email, 1, MIN)) return fail(res, 429, 'Vừa gửi mã rồi, đợi 1 phút để gửi lại nhé.');
     if (limit('otp:' + e.email, 6, HOUR)) return fail(res, 429, 'Email này xin mã quá nhiều lần. Thử lại sau 1 giờ.');
-    const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+    // Thư tới trường chậm vài phút nên người ta hay xin lại: mã còn hạn thì gửi lại đúng mã đó, thư nào tới trước cũng dùng được
+    const now = Date.now(), row = db.get('SELECT * FROM otp WHERE email=?', e.email), old = held.get(e.email);
+    const same = row && old && row.expires > now && row.attempts < 5 && row.hash === otpHash(e.email, old), code = same ? old : String(crypto.randomInt(0, 1e6)).padStart(6, '0');
     try { const r = await mailer.sendCode(e.email, code); if (r?.response) console.log(`${new Date().toISOString()} Đã chuyển thư cho máy chủ gửi, tới ${e.email.slice(0, 3)}***@${e.email.split('@')[1]}: ${r.response}`); } catch (x) { console.error('Lỗi gửi mail:', explain(x)); return fail(res, 502, 'Chưa gửi được email. Thử lại sau ít phút.'); }
-    db.run('INSERT INTO otp VALUES(?,?,?,0) ON CONFLICT(email) DO UPDATE SET hash=excluded.hash, expires=excluded.expires, attempts=0', e.email, otpHash(e.email, code), Date.now() + 10 * MIN);
+    db.run('INSERT INTO otp VALUES(?,?,?,0) ON CONFLICT(email) DO UPDATE SET hash=excluded.hash, expires=excluded.expires' + (same ? '' : ', attempts=0'), e.email, otpHash(e.email, code), Date.now() + 30 * MIN);
+    held.delete(e.email); held.set(e.email, code); if (held.size > 2000) held.delete(held.keys().next().value);
     res.json({ email: e.email, school: e.school, live: mailer.live });
   });
 
@@ -129,7 +133,7 @@ export function createApp({ db, mailer, env = {}, msFetch }) {
   // ---------- đăng nhập bằng tài khoản Microsoft của trường ----------
   const ms = makeMicrosoft(env, { fetch: msFetch, parse: x => parseEmail(x, domains) }), MS = 'pv_ms', msPath = { path: '/api/auth/microsoft', httpOnly: true, sameSite: 'lax', secure };
   const WHY = { hethan: 'Phiên đăng nhập đã hết hạn, bấm lại giúp mình nhé.', huy: 'Bạn chưa đăng nhập xong.', chuachophep: 'Trường chưa cho phép đăng nhập vào Phố Viên bằng tài khoản này.', khacturong: 'Tài khoản này không phải tài khoản sinh viên Mỏ - Địa chất hoặc Học viện Tài chính.', loi: 'Chưa đăng nhập được với Microsoft. Thử lại sau ít phút.', khoa: LOCKED };
-  api.get('/auth/options', (req, res) => res.json({ microsoft: !!ms, error: Object.hasOwn(WHY, String(req.query.loi)) ? WHY[req.query.loi] : '' }));
+  api.get('/auth/options', (req, res) => res.json({ microsoft: !!ms, domains, error: Object.hasOwn(WHY, String(req.query.loi)) ? WHY[req.query.loi] : '' }));
   api.get('/auth/microsoft', (req, res) => {
     if (!ms) return res.redirect('/');
     if (limit('ms:' + req.ip, 300, HOUR)) return res.redirect('/?loi=loi');
@@ -149,7 +153,7 @@ export function createApp({ db, mailer, env = {}, msFetch }) {
     if (row.attempts >= 5) return fail(res, 429, 'Nhập sai quá 5 lần. Hãy xin mã mới.');
     db.run('UPDATE otp SET attempts=attempts+1 WHERE email=?', e.email);
     if (!crypto.timingSafeEqual(Buffer.from(row.hash), Buffer.from(otpHash(e.email, code)))) return fail(res, 400, `Mã chưa đúng, còn ${4 - row.attempts} lần thử.`);
-    db.run('DELETE FROM otp WHERE email=?', e.email);
+    db.run('DELETE FROM otp WHERE email=?', e.email); held.delete(e.email);
     const u = signIn(res, e);
     if (!u) return fail(res, 403, LOCKED);
     res.json({ me: mine(user(u)) });

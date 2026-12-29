@@ -17,8 +17,8 @@ export function makeMailer(env) {
     verify: () => t.verify(),
     sendCode: (to, code) => t.sendMail({
       from: env.MAIL_FROM || env.SMTP_USER, to, subject: `Mã đăng nhập Phố Viên: ${code}`, // thư đơn giản để ít bị bộ lọc của trường giữ lại
-      text: `Xin chào,\n\nMã đăng nhập Phố Viên của bạn là: ${code}\n\nMã dùng được trong 10 phút. Đừng gửi mã này cho người khác.\nNếu bạn không yêu cầu mã, bạn có thể bỏ qua thư này.\n\nPhố Viên`,
-      html: `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#222"><p>Xin chào,</p><p>Mã đăng nhập Phố Viên của bạn là:</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">${code}</p><p>Mã dùng được trong 10 phút. Đừng gửi mã này cho người khác.<br>Nếu bạn không yêu cầu mã, bạn có thể bỏ qua thư này.</p><p>Phố Viên</p></body></html>`,
+      text: `Xin chào,\n\nMã đăng nhập Phố Viên của bạn là: ${code}\n\nMã dùng được trong 30 phút. Đừng gửi mã này cho người khác.\nNếu bạn không yêu cầu mã, bạn có thể bỏ qua thư này.\n\nPhố Viên`,
+      html: `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#222"><p>Xin chào,</p><p>Mã đăng nhập Phố Viên của bạn là:</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">${code}</p><p>Mã dùng được trong 30 phút. Đừng gửi mã này cho người khác.<br>Nếu bạn không yêu cầu mã, bạn có thể bỏ qua thư này.</p><p>Phố Viên</p></body></html>`,
     }),
   };
 }

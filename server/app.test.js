@@ -112,11 +112,12 @@ test('mã OTP: đúng, sai, hết hạn, dùng lại, gửi lại, mail lỗi', 
   assert.equal((await post('verify', { email: 'khac@student.humg.edu.vn', code: last })).s, 400, 'mã của người khác');
   const ok = await enter(` ${last.slice(0, 3)} ${last.slice(3)} `); assert.equal(ok.s, 200); assert.match(ok.ck, /HttpOnly/);
   assert.equal((await enter(last)).s, 400, 'mã chỉ dùng một lần');
-  skip += 2 * MIN; await ask(); const old = last; skip += 2 * MIN; await ask(); if (old !== last) assert.equal((await enter(old)).s, 400, 'mã cũ hết tác dụng khi xin mã mới'); assert.equal((await enter(last)).s, 200);
-  skip += 2 * MIN; await ask(); skip += 10 * MIN + 1; const late = await enter(last); assert.equal(late.s, 400); assert.match(late.error, /hết hạn/);
+  skip += 2 * MIN; await ask(); const old = last; await enter(wrong()); skip += 2 * MIN; await ask(); assert.equal(old, last, 'còn hạn thì gửi lại đúng mã cũ'); assert.match((await enter(wrong())).error, /còn 3 lần/, 'gửi lại không cho thêm lượt đoán'); assert.equal((await enter(old)).s, 200);
+  skip += 2 * MIN; await ask(); skip += 30 * MIN + 1; const late = await enter(last); assert.equal(late.s, 400); assert.match(late.error, /hết hạn/);
   await ask(); for (let i = 0; i < 5; i++) assert.equal((await enter(wrong())).s, 400); assert.equal((await enter(last)).s, 429, 'khoá sau 5 lần sai, kể cả nhập đúng');
-  skip += 2 * MIN; down = true; assert.equal((await ask()).s, 502);
-  down = false; skip += 2 * MIN; assert.equal((await ask()).s, 429, 'quá 6 mã một giờ'); skip += 60 * MIN; assert.equal((await ask()).s, 200); assert.equal((await enter(last)).s, 200);
+  const lock = last; skip += 2 * MIN; await ask(); assert.notEqual(lock, last, 'sai 5 lần thì phải là mã mới'); skip += 60 * MIN;
+  down = true; assert.equal((await ask()).s, 502);
+  down = false; for (let i = 0; i < 5; i++) { skip += 2 * MIN; assert.equal((await ask()).s, 200); } skip += 2 * MIN; assert.equal((await ask()).s, 429, 'quá 6 mã một giờ'); skip += 60 * MIN; assert.equal((await ask()).s, 200); assert.equal((await enter(last)).s, 200);
 });
 
 test('trang web và máy chủ dùng cùng một bản điều khoản', () => {
@@ -322,4 +323,11 @@ test('trang đầu: địa chỉ ảnh xem trước theo PUBLIC_URL', async t =>
   const srv = createApp({ db: openDb(':memory:'), mailer: { live: true }, env: { PUBLIC_URL: 'https://a.test/' } }).listen(0); t.after(() => { srv.closeAllConnections(); srv.close(); });
   await new Promise(r => srv.once('listening', r));
   const h = await (await fetch(`http://127.0.0.1:${srv.address().port}/`)).text(); assert.ok(h.includes('content="https://a.test/anh/phovien-1.jpg"') && !h.includes('%URL%'));
+});
+
+test('khởi động lại máy chủ: mã đang chờ vẫn dùng được', async t => {
+  const db = openDb(':memory:'), env = { OTP_SECRET: 'khoa' }; let last; const mailer = { live: true, async sendCode(_, c) { last = c; } };
+  const run = async () => { const srv = createApp({ db, mailer, env }).listen(0); await new Promise(r => srv.once('listening', r)); t.after(() => { srv.closeAllConnections(); srv.close(); }); return (p, b) => fetch(`http://127.0.0.1:${srv.address().port}/api/auth/${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); };
+  const email = '0000000123@student.humg.edu.vn', A = await run(); assert.equal((await A('request', { email })).status, 200);
+  const B = await run(); assert.equal((await B('verify', { email, code: last })).status, 200);
 });
