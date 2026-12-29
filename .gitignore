@@ -1,0 +1,11 @@
+node_modules/
+data/
+!scripts/data/
+.env
+.env.*
+!.env.example
+Caddyfile
+VAN-HANH.md
+xem-thu/
+*.tgz
+*.log

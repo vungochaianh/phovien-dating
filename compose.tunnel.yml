@@ -1,0 +1,35 @@
+# Chạy sau Cloudflare Tunnel có sẵn trên máy chủ (không cần Caddy, không mở cổng ra ngoài).
+# docker compose -f compose.tunnel.yml up -d --build
+name: phovien
+services:
+  web:
+    build: .
+    image: phovien:local
+    env_file: .env.production
+    init: true
+    restart: unless-stopped
+    mem_limit: 768m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    ports: ["127.0.0.1:4180:3000"]
+    volumes: [data:/app/data]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/spots').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging: { options: { max-size: 10m, max-file: "3" } }
+  backup: # sao lưu lúc khởi động và mỗi 24 giờ, giữ 14 bản
+    image: phovien:local
+    init: true
+    restart: unless-stopped
+    mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    depends_on: { web: { condition: service_healthy } }
+    volumes: [data:/app/data]
+    command: ["sh", "-c", "while true; do node --no-warnings scripts/backup.mjs; sleep 86400; done"]
+    logging: { options: { max-size: 1m, max-file: "2" } }
+volumes:
+  data: # database và ảnh của người dùng, KHÔNG xoá

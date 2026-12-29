@@ -1,0 +1,7 @@
+*
+!package.json
+!package-lock.json
+!server
+!public
+!scripts/backup.mjs
+server/app.test.js

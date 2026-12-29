@@ -1,0 +1,29 @@
+// Điều khoản và chính sách dữ liệu. Sửa nội dung có ý nghĩa thì đổi TERMS: mọi người sẽ được hỏi đồng ý lại.
+export const TERMS = '2026-12-27';
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+export function termsPage(env) {
+  const who = esc(env.OPERATOR_NAME || '[tên người vận hành]'), mail = env.CONTACT_EMAIL ? `<a href="mailto:${esc(env.CONTACT_EMAIL)}">${esc(env.CONTACT_EMAIL)}</a>` : '[email liên hệ]';
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Điều khoản và quyền riêng tư - Phố Viên</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#4a1529"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/trang.css"></head><body class="trang"><main>
+<p><a href="/">Về Phố Viên</a></p><h1>Điều khoản và quyền riêng tư</h1>
+<p>Bản ngày 27/12/2026. Người vận hành và chịu trách nhiệm về dữ liệu: ${who}. Liên hệ: ${mail}. Phố Viên do cá nhân lập ra, không phải trang của Đại học Mỏ - Địa chất hay Học viện Tài chính.</p>
+<h2>Ai được dùng</h2><p>Người từ đủ 18 tuổi, có email sinh viên của một trong hai trường. Mỗi người một tài khoản, dùng thông tin và ảnh của chính mình.</p>
+<h2>Không được làm</h2><ul><li>Quấy rối, đe doạ, xúc phạm người khác.</li><li>Giả mạo, dùng ảnh người khác, lừa đảo, xin tiền, bán hàng.</li><li>Gửi nội dung khiêu dâm hoặc trái pháp luật.</li><li>Chụp lại, đăng lại hồ sơ hay tin nhắn của người khác khi họ chưa đồng ý.</li></ul>
+<p>Vi phạm thì tài khoản bị khoá. Bạn có thể viết tới địa chỉ liên hệ để xin xem xét lại.</p>
+<h2>Gặp nhau an toàn</h2><p>Phố Viên xác thực email trường, không kiểm tra nhân thân hay lời kể của từng người. Lần đầu nên hẹn nơi đông người và báo cho một người bạn. Thấy không ổn thì chặn và báo cáo; gặp nguy hiểm thì gọi 113.</p>
+<h2>Dữ liệu được lưu và để làm gì</h2><div class="cuon"><table><thead><tr><th>Dữ liệu</th><th>Dùng để</th></tr></thead><tbody>
+<tr><td>Email sinh viên</td><td>Gửi mã đăng nhập, xác nhận trường. Người dùng khác không thấy.</td></tr>
+<tr><td>Tên gọi, ngày sinh, ngành, năm học, môn học, sở thích, lịch rảnh, chỗ hay ngồi, ảnh, lời giới thiệu</td><td>Tạo hồ sơ và gợi ý người hợp. Người khác thấy tuổi, không thấy ngày sinh.</td></tr>
+<tr><td>Tên môn, ngành, chuyên ngành bạn tự thêm</td><td>Bổ sung danh sách chung cho mọi người chọn. Người khác không thấy ai đã thêm. Tên này ở lại danh sách khi bạn xoá tài khoản, nhưng không còn gắn với bạn.</td></tr>
+<tr><td>Giới tính, giới tính bạn muốn gặp, kiểu quan hệ đang tìm</td><td>Chọn người phù hợp để gợi ý. Đây có thể là dữ liệu nhạy cảm. Người khác không được cho biết bạn muốn gặp giới tính nào, nhưng có thể đoán ra khi hai bạn thấy nhau.</td></tr>
+<tr><td>Lượt thích, tin nhắn, lời hẹn, bàn học</td><td>Để bạn trò chuyện và hẹn gặp.</td></tr>
+<tr><td>Chỗ bạn tự bấm "đang ở đây"</td><td>Đếm số người ở từng quán, không kèm tên, tự xoá sau 2 giờ. Web không lấy vị trí GPS.</td></tr>
+<tr><td>Địa chỉ mạng (IP)</td><td>Chặn xin mã liên tục, xoá sau khoảng một ngày.</td></tr>
+<tr><td>Báo cáo vi phạm</td><td>Xử lý vi phạm.</td></tr></tbody></table></div>
+<p>Phố Viên không yêu cầu ảnh giấy tờ tuỳ thân, không bán dữ liệu, không quảng cáo và không theo dõi bạn ở trang khác. Cookie duy nhất dùng để giữ đăng nhập trong 30 ngày.</p>
+<h2>Ai xem được</h2><ul><li>Người dùng khác thấy hồ sơ của bạn, trừ khi bạn tạm ẩn.</li><li>Chỉ hai người trong cuộc trò chuyện thấy tin nhắn trên web. Khi một người báo cáo và tự chọn gửi kèm, quản trị viên đọc được tối đa 30 tin gần nhất của cuộc trò chuyện đó.</li><li>Khi bạn thích ai, người đó chỉ biết có một người học trường nào, năm mấy, có mấy điểm chung đã thích mình, không thấy tên và ảnh, cho tới khi hai bạn cùng thích nhau.</li><li>Người đang nhắn với bạn thấy lúc bạn đang viết và đã xem tin. Khi bạn trò chuyện với từ 3 người trở lên trong 14 ngày, họ thấy dòng “đang tìm hiểu nhiều người”, không thấy là ai hay bao nhiêu người.</li><li>Tin nhắn không được mã hoá đầu cuối. Người vận hành máy chủ có khả năng kỹ thuật để truy cập database, và cam kết không đọc ngoài trường hợp trên hoặc khi pháp luật yêu cầu.</li><li>Dịch vụ gửi thư nhận địa chỉ email của bạn để chuyển mã đăng nhập. Dịch vụ này có thể đặt máy chủ ở nước ngoài.</li><li>Nếu bạn đăng nhập bằng tài khoản Microsoft của trường, Microsoft báo cho web biết tên và email trường của bạn. Web chỉ lưu email, không thấy mật khẩu, không đọc được hộp thư của bạn.</li><li>Kết nối giữa bạn và web đi qua Cloudflare, dịch vụ bảo vệ và chuyển tiếp truy cập, có thể qua máy chủ ở nước ngoài. Dữ liệu được lưu trên máy chủ đặt tại Việt Nam.</li></ul>
+<h2>Giữ trong bao lâu</h2><ul><li>Hồ sơ, tin nhắn: tới khi bạn xoá tài khoản.</li><li>Bản sao lưu: dữ liệu đã xoá còn trong đó khoảng 14 ngày.</li><li>Báo cáo, kèm email người bị báo cáo: 12 tháng sau khi xử lý, kể cả khi tài khoản đã xoá.</li><li>Email bị khoá: tới khi được mở khoá, để không đăng ký lại được. Nhật ký quản trị: 24 tháng.</li><li>Đăng nhập nhưng chưa đồng ý điều khoản: xoá sau khoảng 7 ngày.</li></ul>
+<h2>Quyền của bạn</h2><p>Bạn được biết dữ liệu nào đang được xử lý; xem, sửa, xoá dữ liệu; xin bản sao; đồng ý hoặc rút lại đồng ý; yêu cầu hạn chế hoặc phản đối xử lý; khiếu nại, tố cáo, khởi kiện và yêu cầu bồi thường theo pháp luật.</p>
+<p>Sửa hoặc xoá ngay trong mục <b>Mình</b>. Việc khác thì viết tới ${mail}. Rút lại đồng ý nghĩa là web không thể tiếp tục phục vụ bạn, nên cách làm là xoá tài khoản. Bạn có trách nhiệm cung cấp thông tin đúng và tôn trọng dữ liệu của người khác.</p>
+<h2>Khi có thay đổi hoặc sự cố</h2><p>Điều khoản đổi thì bạn được hỏi đồng ý lại trước khi dùng tiếp. Nếu dữ liệu bị lộ, người vận hành sẽ báo cho cơ quan chức năng theo luật và báo cho người bị ảnh hưởng.</p>
+</main></body></html>`;
+}
