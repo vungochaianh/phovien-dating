@@ -27,14 +27,18 @@ function landing() {
   view.innerHTML = `<div class="hero"><h1 class="logo"><img src="/icon.svg" alt="">Phố Viên</h1>
     <p class="tay gui">Gửi bạn, người cũng hay đi qua Lê Văn Hiến,</p><blockquote class="tay poem">“Trai khôn lấy vợ ngân hàng<br>Gái khôn đến cổng công an tìm chồng<br>Trăm năm đẹp nhất hoa hồng<br>Lấy chồng khổ nhất là chồng IT”</blockquote>
     <form class="gate" id="fmail" novalidate>${S.login.microsoft ? '<a class="btn go wide" href="/api/auth/microsoft">Đăng nhập bằng email trường</a><p class="hoac">hoặc nhận mã qua thư</p>' : ''}<input id="mail" type="email" aria-label="Email sinh viên" autocomplete="email" inputmode="email" placeholder="Email sinh viên" required>
-    <p class="who" id="who"></p><p class="err" role="alert">${esc(S.login.error)}</p><button class="btn ${S.login.microsoft ? '' : 'go '}wide">${icon('heart')}Gửi mã cho mình</button></form></div>`; S.login.error = '';
+    <p class="who" id="who"></p><p class="err" role="alert">${esc(S.login.error)}</p><button class="btn ${S.login.microsoft ? '' : 'go '}wide">${icon('heart')}Gửi mã cho mình</button></form></div>`; const w = !S.login.error && waitCode.get(); if (w) codeForm(w.email, w.live); S.login.error = '';
   if (map) { map.pins(false); map.light([]); map.select(null); mobile() ? map.inset(0, 0, innerHeight * .33) : map.inset(Math.min(640, innerWidth * .52), 0, 0); map.setTime(18.1); map.overview(0); map.drift(true);
     const l = legs('n10262933717'); map.showRoutes([{ path: l.humg.path, color: HUMG }, { path: l.aof.path, color: AOF }]); }
 }
+// Nhớ bước nhập mã: sang trang thư bị giữ rồi quay lại, điện thoại hay tải lại trang
+const waitCode = { save(email, live) { try { localStorage.setItem('pv-ma', JSON.stringify({ email, live, until: Date.now() + 6e5 })); } catch { /* chế độ riêng tư */ } }, clear() { try { localStorage.removeItem('pv-ma'); } catch { /* như trên */ } },
+  get() { try { const v = JSON.parse(localStorage.getItem('pv-ma')); return v?.until > Date.now() ? v : null; } catch { return null; } } };
 function codeForm(email, live) {
   $('.gate').outerHTML = `<form class="gate" id="fcode" data-email="${esc(email)}" novalidate><label class="f" for="code">Mã 6 số gửi tới ${esc(email)}<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></label>
-    ${live ? `<div class="who tim"><p>Mã dùng được trong 10 phút. <b>Không thấy thư trong Outlook?</b> Trường có thể đang giữ lại:</p><ol><li>Mở <a href="https://security.microsoft.com/quarantine" target="_blank" rel="noopener">trang thư bị giữ</a>, đăng nhập bằng email trường.</li><li>Chọn thư Phố Viên mới nhất. Mã nằm ngay ở tiêu đề.</li><li>Bấm <b>Release</b> để đưa thư vào hộp thư chính, lần sau sẽ dễ nhận hơn.</li></ol></div>` : '<p class="who">Chưa cài đặt gửi email, nên mã đang được in ở cửa sổ dòng lệnh chạy máy chủ.</p>'}<p class="err" role="alert"></p><button class="btn go wide">Vào phố</button>
-    <button type="button" class="link" data-act="other">Dùng email khác</button></form>`; $('#code').focus();
+    <p class="err" role="alert"></p><button class="btn go wide">Vào phố</button>
+    ${live ? `<section class="giu"><h2>Không thấy thư? Trường có thể đang giữ lại</h2><a class="btn wide" href="https://security.microsoft.com/quarantine" target="_blank" rel="noopener">Mở mục thư bị giữ</a><ol><li>Bấm nút trên, đăng nhập bằng <b>email trường</b>.</li><li>Tìm thư Phố Viên <b>mới nhất</b>. Mã 6 số nằm ngay ở tiêu đề.</li><li>Quay lại đây nhập mã. Bấm thêm <b>Release</b> (Phát hành) ở thư đó để lần sau dễ nhận hơn.</li></ol><p>Hoặc xem mục Thư rác (Junk) trong <a href="https://outlook.office.com/mail/junkemail" target="_blank" rel="noopener">Outlook</a>. Mã dùng được 10 phút, xin mã mới thì mã cũ hết tác dụng.</p></section>` : '<p class="who">Chưa cài đặt gửi email, nên mã đang được in ở cửa sổ dòng lệnh chạy máy chủ.</p>'}
+    <div class="lai2"><button type="button" class="link" data-act="again">Gửi lại mã</button><button type="button" class="link" data-act="other">Dùng email khác</button></div></form>`; $('#code').focus();
 }
 const tick = (id, html) => `<label class="tick" for="${id}"><input type="checkbox" id="${id}"><span>${html}</span></label>`;
 function consent() {
@@ -458,7 +462,8 @@ const ACT = {
   meet() { S.filter = { school: '', goal: '', subject: '' }; go('swipe'); },
   khay(b) { const k = $('#khay'); k.hidden = !k.hidden; b.setAttribute('aria-expanded', !k.hidden); if (!k.hidden) { if (mobile()) $('#say').blur(); const l = $('.log'); l.scrollTop = l.scrollHeight; } },
   down() { const l = $('.log'); l.scrollTo({ top: l.scrollHeight, behavior: 'smooth' }); $('.moi').hidden = true; },
-  other: () => landing(), like: () => swipe(true), pass: () => swipe(false), close: () => dlg.close(), chats: () => { dlg.close(); go('chat'); }, ask: dateForm, newtable: () => tableForm(), tablehere: () => tableForm(S.spot),
+  other() { waitCode.clear(); landing(); },
+  async again(b) { const email = $('#fcode').dataset.email; let r; b.disabled = true; try { r = await api('POST', '/auth/request', { email }); } catch (x) { return oops(x); } finally { b.disabled = false; } waitCode.save(r.email, r.live); $('#code').value = ''; $('.gate .err').textContent = ''; toast('Đã gửi mã mới. Mã cũ hết tác dụng.'); }, like: () => swipe(true), pass: () => swipe(false), close: () => dlg.close(), chats: () => { dlg.close(); go('chat'); }, ask: dateForm, newtable: () => tableForm(), tablehere: () => tableForm(S.spot),
   async undo() { try { await api('POST', '/swipe/undo'); await loadPeople(); toast('Đã đưa người vừa bỏ qua trở lại.'); } catch (e) { oops(e); } },
   nofilter() { S.filter = { school: '', goal: '', subject: '' }; loadPeople(); }, report() { if (S.people[0]) reportForm(S.people[0]); },
   nospot() { S.spot = null; if (S.back) { const b = S.back; S.back = null; return openChat(b); } map?.select(null); map?.clearRoute(); shell(); drawMap(); map?.overview(1200); },
@@ -527,8 +532,8 @@ document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; if (f.id === 'fsay') { const i = $('#say'), v = i.value.trim(); if (v) { i.value = box(S.chat.id).draft = ''; typedAt = 0; sendNow('text', v); } return i.focus(); }
   const err = $('.err', f), b = $('button:not([type=button])', f); if (b.disabled) return; if (err) err.textContent = ''; b.disabled = true;
   try {
-    if (f.id === 'fmail') { const r = await api('POST', '/auth/request', { email: $('#mail').value }); codeForm(r.email, r.live); }
-    if (f.id === 'fcode') { const r = await api('POST', '/auth/verify', { email: f.dataset.email, code: $('#code').value }); await enter(r.me); }
+    if (f.id === 'fmail') { const r = await api('POST', '/auth/request', { email: $('#mail').value }); waitCode.save(r.email, r.live); codeForm(r.email, r.live); }
+    if (f.id === 'fcode') { const r = await api('POST', '/auth/verify', { email: f.dataset.email, code: $('#code').value }); waitCode.clear(); await enter(r.me); }
     if (f.id === 'fagree') { const v = id => $('#' + id).checked; await enter((await api('POST', '/me/agree', { version: TERMS_NOW, terms: v('a1'), data: v('a2'), private: v('a3') })).me); }
     if (f.id === 'fdate') { const r = await api('POST', `/matches/${S.chat.id}/dates`, { spot: $('#dspot').value, at: +new Date($('#dat').value), note: $('#dnote').value }); dlg.close(); addMsg(r.message); drawIce(); drawLog(true); }
     if (f.id === 'ftable') { S.tables = (await api('POST', '/tables', { subject: $('#tsub').value, spot: $('#tspot').value, at: +new Date($('#tat').value), seats: +$('#tseat').value, note: $('#tnote').value })).tables; dlg.close(); go('tables'); toast('Bàn đã mở.'); }

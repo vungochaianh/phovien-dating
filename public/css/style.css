@@ -279,3 +279,7 @@ h1,h2,.logo{letter-spacing:0}
  .app #view:has(>.deck){display:grid;grid-template:auto auto auto 1fr/1fr 1fr;width:min(660px,calc(100% - var(--nav)))}
  #view>.deck{grid-area:1/2/5/3;margin:10px 14px 22px 0}#view:has(>.deck)>*:not(.deck){grid-column:1}#view:has(>.deck) .filters{flex-wrap:wrap;align-content:start}#view:has(>.deck) .filters select{flex:1 1 40%;font-size:16px;width:auto}#view:has(>.deck) .acts{align-self:end}
 }
+/* chỉ chỗ tìm thư bị giữ */
+.giu{background:#ffe9e1;border-radius:14px;padding:14px 16px;display:grid;gap:10px;font-size:14px;line-height:1.45}.giu h2{font:600 16px/1.35 BVP}.giu ol{margin:0;padding-left:20px;display:grid;gap:4px}.giu p{margin:0;font-size:13px;color:var(--mist)}.giu p a{color:#b92549;font-weight:600}.giu .btn{background:#fff;text-align:center}
+.lai2{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.gate{grid-template-columns:minmax(0,1fr)}.gate label.f{min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
